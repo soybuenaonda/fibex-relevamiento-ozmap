@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fibex Telecom — Reportes de Relevamiento (OZmap)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar oscuro estilo OZmap -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-badge">FX</div>
+          <div>
+            <div class="brand-title">FIBEX TELECOM</div>
+            <div class="brand-sub">Reportes de Relevamiento</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-view="states" id="navStates">
+          <span class="nav-icon">🗺️</span>
+          <span>Estados</span>
+          <span class="nav-pill" id="badgeStates">0</span>
+        </button>
+        <button class="nav-item" data-view="projects" id="navProjects">
+          <span class="nav-icon">📁</span>
+          <span>Todos los Proyectos</span>
+          <span class="nav-pill" id="badgeProjects">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Tipos de Región (Zonas)</div>
+        <p class="sidebar-hint">
+          Marca solo los tipos que dividen sectores. Los tipos macro (Municipio, Cuadrantes, Aliados) vienen desmarcados por defecto.
+        </p>
+        <div class="region-type-filters" id="regionTypeFilters"></div>
+        <div class="filter-actions">
+          <button class="btn-link" id="btnSelectSectorTypes">Solo sectores</button>
+          <button class="btn-link" id="btnSelectAllTypes">Todos</button>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sync-meta">
+          <div class="sync-label">Última sincronización</div>
+          <div class="sync-date" id="syncDate">—</div>
+        </div>
+        <button class="btn-export-side" id="btnExportGlobal">
+          ⬇ Exportar resumen (Excel / CSV)
+        </button>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+      <!-- Barra superior de búsqueda -->
+      <header class="topbar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Filtrar estados, proyectos o zonas..."
+            autocomplete="off"
+          />
+          <button class="clear-btn hidden" id="clearSearch" title="Limpiar">✕</button>
+        </div>
+        <div class="topbar-actions">
+          <span class="status-chip" id="dataModeChip">Snapshot estático · 0 carga en OZmap</span>
+        </div>
+      </header>
+
+      <!-- Breadcrumb -->
+      <div class="breadcrumb-bar" id="breadcrumbBar">
+        <button class="crumb active" id="crumbHome">Estados</button>
+        <span class="crumb-sep hidden" id="crumbSep">/</span>
+        <span class="crumb current hidden" id="crumbState"></span>
+      </div>
+
+      <!-- Tarjetas KPI globales o del estado actual -->
+      <section class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card">
+          <div class="kpi-label" id="kpi1Label">Estados / Grupos</div>
+          <div class="kpi-value" id="kpi1Value">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" id="kpi2Label">Proyectos</div>
+          <div class="kpi-value" id="kpi2Value">0</div>
+        </div>
+        <div class="kpi-card accent-blue">
+          <div class="kpi-label">HP (Prospectos)</div>
+          <div class="kpi-value" id="kpiHpValue">—</div>
+          <div class="kpi-sub" id="kpiHpSub">Sincronización semanal</div>
+        </div>
+        <div class="kpi-card accent-teal">
+          <div class="kpi-label">Condominios</div>
+          <div class="kpi-value" id="kpiCondoValue">0</div>
+          <div class="kpi-sub" id="kpiCondoSub">Edificios / Buildings</div>
+        </div>
+      </section>
+
+      <!-- Acción contextual cuando estamos dentro de un Estado -->
+      <section class="state-banner hidden" id="stateBanner">
+        <div>
+          <h2 id="stateBannerTitle">Estado</h2>
+          <p id="stateBannerSub">0 proyectos encontrados</p>
+        </div>
+        <div class="state-banner-actions">
+          <button class="btn-primary" id="btnViewStateSummary">
+            📊 Ver consolidado de todo el Estado
+          </button>
+          <button class="btn-secondary" id="btnExportState">
+            ⬇ Exportar Estado (CSV)
+          </button>
+        </div>
+      </section>
+
+      <!-- Contenedor principal de listas -->
+      <section class="content-area" id="contentArea">
+        <!-- Renderizado dinámico de Estados o Proyectos -->
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal de detalle (Proyecto individual o Consolidado de Estado) -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-badge" id="modalBadge">PROYECTO</span>
+          <h2 id="modalTitle">Detalle</h2>
+          <div class="modal-subtitle" id="modalSubtitle"></div>
+        </div>
+        <button class="modal-close" id="btnCloseModal" title="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- KPIs del modal -->
+        <div class="modal-kpis" id="modalKpis"></div>
+
+        <!-- Aviso si el proyecto aún no tiene sincronización completa -->
+        <div class="info-banner hidden" id="modalNotice"></div>
+
+        <!-- Tabla de zonas / proyectos -->
+        <div class="modal-table-header">
+          <h3 id="modalTableTitle">Zonas / Regiones</h3>
+          <div class="modal-table-tools">
+            <input
+              type="text"
+              id="modalFilterInput"
+              class="mini-search"
+              placeholder="Filtrar en esta tabla..."
+            />
+            <button class="btn-secondary btn-sm" id="btnExportModal">⬇ Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="modalTable">
+            <thead id="modalTableHead"></thead>
+            <tbody id="modalTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Carga de datos estáticos (funciona directo con doble clic o en GitHub/Cloudflare Pages) -->
+  <script src="data/report.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
