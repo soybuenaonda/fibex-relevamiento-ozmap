@@ -1,0 +1,74 @@
+name: Sincronizacion Semanal OZmap
+
+on:
+  # Todos los domingos a las 07:00 UTC (03:00 AM hora Venezuela) — fuera de horario laboral
+  schedule:
+    - cron: "0 7 * * 0"
+  # Tambien permite ejecutarlo manualmente desde la pestaña Actions de GitHub
+  workflow_dispatch:
+    inputs:
+      enrich_state:
+        description: "Estado especifico a enriquecer (vacio = todos los estados)"
+        required: false
+        default: ""
+      include_prospects:
+        description: "Sincronizar conteo de prospectos por poligono (solo fuera de horario laboral)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Crear .env temporal desde GitHub Secrets
+        shell: pwsh
+        env:
+          OZMAP_BASE_URL: ${{ secrets.OZMAP_BASE_URL }}
+          OZMAP_CLIENT_ID: ${{ secrets.OZMAP_CLIENT_ID }}
+          OZMAP_CLIENT_SECRET: ${{ secrets.OZMAP_CLIENT_SECRET }}
+        run: |
+          @"
+          OZMAP_BASE_URL=$env:OZMAP_BASE_URL
+          OZMAP_CLIENT_ID=$env:OZMAP_CLIENT_ID
+          OZMAP_CLIENT_SECRET=$env:OZMAP_CLIENT_SECRET
+          OZMAP_MAX_LIMIT=100
+          OZMAP_REQUEST_DELAY_MS=300
+          OZMAP_CACHE_TTL_SECONDS=300
+          "@ | Set-Content -Path ".env" -Encoding UTF8
+
+      - name: Ejecutar sincronizacion segura de OZmap
+        shell: pwsh
+        run: |
+          $argsList = @()
+          if ("${{ inputs.enrich_state }}" -ne "") {
+            $argsList += "-EnrichState"
+            $argsList += "${{ inputs.enrich_state }}"
+          }
+          if ("${{ inputs.include_prospects }}" -eq "true" -or "${{ github.event_name }}" -eq "schedule") {
+            $argsList += "-IncludeProspects"
+          }
+          & .\scripts\sync-ozmap.ps1 @argsList
+
+      - name: Eliminar .env temporal
+        if: always()
+        shell: pwsh
+        run: Remove-Item -Path ".env" -ErrorAction SilentlyContinue
+
+      - name: Guardar snapshot actualizado en el repositorio
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add web/data/report.json web/data/report.js
+          git diff --cached --quiet; if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(sync): actualizar snapshot semanal de relevamiento OZmap"
+            git push
+          } else {
+            Write-Host "Sin cambios en el snapshot."
+          }
